@@ -1,4 +1,4 @@
-; mp4rotate installer - Inno Setup 5.5.9
+; mp4rotate installer - Inno Setup 6
 ;
 ; Build everything with build.cmd in the project folder (or build.cmd NOSIGN for an
 ; unsigned test build). This script expects the exe, shell DLL and MSIX already built.
@@ -51,13 +51,13 @@ VersionInfoVersion={#AppVersion}.0.0
 VersionInfoCompany={#AppPublisher}
 VersionInfoProductName={#AppName}
 VersionInfoDescription={#AppName} Setup
-DefaultDirName={pf}\{#AppDirName}
+DefaultDirName={commonpf}\{#AppDirName}
 DisableProgramGroupPage=yes
-; Show the Welcome page (with the large WizardImageFile on the left); Inno 5.5.7+ hides it by default.
+; Show the Welcome page (with the large WizardImageFile on the left); Inno Setup hides it by default.
 DisableWelcomePage=no
 PrivilegesRequired=admin
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64os
+ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0
 ChangesAssociations=yes
 UninstallDisplayIcon={app}\{#AppExe}

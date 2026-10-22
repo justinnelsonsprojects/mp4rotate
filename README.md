@@ -64,7 +64,7 @@ Requirements:
 - Visual Studio 2022 with the **Desktop development with C++** workload
 - .NET 9 SDK
 - Windows 10/11 SDK (for `makeappx.exe`)
-- Inno Setup 5.5.9
+- Inno Setup 6
 
 Then run:
 

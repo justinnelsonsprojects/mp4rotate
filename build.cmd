@@ -28,7 +28,7 @@ rem /nv: the manifest's exe and dll live in the external location, not in the pa
 "%MAKEAPPX%" pack /f package\mapping.txt /p package\out\mp4rotate.msix /nv /o >nul || exit /b 1
 
 echo === Installer
-set "ISCC=%ProgramFiles(x86)%\Inno Setup 5\ISCC.exe"
+set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
 if /i "%~1"=="NOSIGN" (
     "%ISCC%" /Q /DNOSIGN installer\mp4rotate.iss || exit /b 1
 ) else (
