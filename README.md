@@ -21,6 +21,8 @@ Written by Justin Nelson with help from [Claude Code](https://claude.com/claude-
 - **Windows 11 main context menu** (not just "Show more options"), with light/dark-mode icons.
   On Windows 10 the commands appear in the classic context menu.
 - **Multiple files at once.** Select several videos and rotate them in one go.
+- **Keeps each file's modified date**, so clips sorted by date stay in order (handy for iPhone clips,
+  whose file names say nothing about when they were shot).
 - **Explorer thumbnails update** right after rotating.
 - **No .NET runtime or Visual C++ redistributable required.** The tool is a single native exe.
 
@@ -62,7 +64,7 @@ The Windows 11 menu is an `IExplorerCommand` shell extension (`shell/`) register
 Requirements:
 
 - Visual Studio 2022 with the **Desktop development with C++** workload
-- .NET 9 SDK
+- .NET 10 SDK
 - Windows 10/11 SDK (for `makeappx.exe`)
 - Inno Setup 6
 

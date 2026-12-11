@@ -21,7 +21,7 @@
   <Identity
     Name="JRNEnterprise.mp4rotate"
     Publisher="CN=JRN Enterprise Inc, O=JRN Enterprise Inc, L=Hammond, S=Indiana, C=US"
-    Version="1.1.0.1"
+    Version="1.2.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>

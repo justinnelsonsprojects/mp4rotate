@@ -3,14 +3,14 @@
   <PropertyGroup>
     <!-- WinExe: no console window when Explorer runs it. See Program.cs for console handling. -->
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>mp4rotate</AssemblyName>
     <RootNamespace>Mp4Rotate</RootNamespace>
 
     <!-- Version info shown in the exe's Properties > Details tab -->
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Company>JRN Enterprise Inc</Company>
     <Product>MP4/MOV Rotate</Product>
     <Copyright>Copyright (c) JRN Enterprise Inc</Copyright>

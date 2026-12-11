@@ -18,6 +18,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 using System.Text;
 
 namespace Mp4Rotate;
@@ -254,6 +255,80 @@ record Box(string Type, int Start, int HeaderSize, int Size)
     public int End => Start + Size;
 }
 
+/// <summary>
+/// Re-extracts a file's thumbnails in the Windows thumbnail cache. Needed because the rotation
+/// keeps the file's modified date, which is what the cache normally uses to spot changed files.
+/// Only sizes already cached are refreshed (usually one or two), since each extraction decodes
+/// a video frame. Failures are ignored: a stale thumbnail never makes a rotation fail.
+/// </summary>
+static partial class ThumbnailCache
+{
+    // The sizes Windows' thumbnail cache stores (one cache database per size).
+    static readonly uint[] CacheSizes = { 16, 32, 48, 96, 256, 768, 1280, 1920, 2560 };
+
+    const int WTS_INCACHEONLY = 0x1, WTS_FORCEEXTRACTION = 0x4;
+    const uint CLSCTX_INPROC_SERVER = 0x1, COINIT_APARTMENTTHREADED = 0x2;
+    static readonly Guid CLSID_LocalThumbnailCache = new("50EF4544-AC9F-4A8E-B21B-8A26180DB13F");
+    static readonly Guid IID_IThumbnailCache = new("F676C15D-596A-4ce2-8234-33996F445DB1");
+    static readonly Guid IID_IShellItem = new("43826d1e-e718-42ee-bc55-a1e261c37bfe");
+
+    public static void Refresh(string path)
+    {
+        nint cachePtr = 0, item = 0;
+        try
+        {
+            CoInitializeEx(0, COINIT_APARTMENTTHREADED);
+            Guid clsid = CLSID_LocalThumbnailCache, iid = IID_IThumbnailCache, iidItem = IID_IShellItem;
+            if (CoCreateInstance(ref clsid, 0, CLSCTX_INPROC_SERVER, ref iid, out cachePtr) != 0 ||
+                SHCreateItemFromParsingName(path, 0, ref iidItem, out item) != 0)
+                return;
+
+            var cache = (IThumbnailCache)new StrategyBasedComWrappers()
+                .GetOrCreateObjectForComInstance(cachePtr, CreateObjectFlags.None);
+            foreach (uint size in CacheSizes)
+            {
+                if (cache.GetThumbnail(item, size, WTS_INCACHEONLY, out nint cached, out _, 0) != 0)
+                    continue;   // nothing cached at this size; it will be extracted fresh when needed
+                ReleaseIfSet(cached);
+                cache.GetThumbnail(item, size, WTS_FORCEEXTRACTION, out nint fresh, out _, 0);
+                ReleaseIfSet(fresh);
+            }
+        }
+        catch
+        {
+            // Best effort only.
+        }
+        finally
+        {
+            ReleaseIfSet(item);
+            ReleaseIfSet(cachePtr);
+        }
+    }
+
+    static void ReleaseIfSet(nint p)
+    {
+        if (p != 0)
+            Marshal.Release(p);
+    }
+
+    [GeneratedComInterface]
+    [Guid("F676C15D-596A-4ce2-8234-33996F445DB1")]
+    internal partial interface IThumbnailCache
+    {
+        [PreserveSig]
+        int GetThumbnail(nint shellItem, uint requestedSize, int flags, out nint sharedBitmap, out int outFlags, nint thumbnailId);
+    }
+
+    [LibraryImport("ole32.dll")]
+    private static partial int CoInitializeEx(nint reserved, uint coInit);
+
+    [LibraryImport("ole32.dll")]
+    private static partial int CoCreateInstance(ref Guid clsid, nint outer, uint clsContext, ref Guid iid, out nint instance);
+
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SHCreateItemFromParsingName(string path, nint bindContext, ref Guid iid, out nint item);
+}
+
 static class Mp4File
 {
     // Refuse to load absurdly large moov boxes into memory (normal ones are KB to a few MB).
@@ -266,6 +341,9 @@ static class Mp4File
     public static void Rotate(string path, int? delta)
     {
         bool write = delta != null;
+        // Phones (iPhones especially) give clips meaningless names, so people sort by modified
+        // date. Remember it so the rotation doesn't move the clip in that order.
+        var originalWriteTime = File.GetLastWriteTimeUtc(path);
 
         using (var fs = new FileStream(path, FileMode.Open,
                    write ? FileAccess.ReadWrite : FileAccess.Read,
@@ -322,11 +400,15 @@ static class Mp4File
             }
         }
 
-        // The modified date is deliberately left updated: Windows' thumbnail cache uses it to
-        // detect changes, so restoring it would keep the old (unrotated) preview forever.
-        // Then tell Explorer the file changed so open windows refresh the thumbnail now.
         if (write)
+        {
+            // Restore the modified date. Windows' thumbnail cache uses that date to notice changed
+            // files, so with it restored the cached (unrotated) thumbnail must be refreshed
+            // explicitly. Then tell Explorer the file changed so open windows repaint it.
+            File.SetLastWriteTimeUtc(path, originalWriteTime);
+            ThumbnailCache.Refresh(Path.GetFullPath(path));
             SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, Path.GetFullPath(path), IntPtr.Zero);
+        }
     }
 
     const int SHCNE_UPDATEITEM = 0x00002000;

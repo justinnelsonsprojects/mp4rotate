@@ -16,14 +16,14 @@
 #define AppName      "MP4/MOV Rotate"
 ; Folder name for new installs (a '/' can't be used in a folder name). Upgrades keep their existing folder.
 #define AppDirName   "MP4-MOV Rotate"
-#define AppVersion   "1.1"
+#define AppVersion   "1.2"
 #define AppPublisher "JRN Enterprise Inc"
 #define AppExe       "mp4rotate.exe"
-#define PublishDir   "..\bin\Release\net9.0\win-x64\publish"
+#define PublishDir   "..\bin\Release\net10.0\win-x64\publish"
 #define ShellDir     "..\shell\bin\x64\Release"
 #define PackageDir   "..\package\out"
 ; Must match Identity Version in package\AppxManifest.xml; bump both when the menu changes.
-#define PackageVersion "1.1.0.1"
+#define PackageVersion "1.2.0.0"
 #define ActiveSetupKey "Software\Microsoft\Active Setup\Installed Components\{{6A4BF151-083D-4235-AEAE-87A255FD9D63}"
 #define MenuKey      "Software\Classes\SystemFileAssociations\.mp4\shell"
 ; Video types handled (all ISO/QuickTime family). Keep in sync with package\AppxManifest.xml.
@@ -69,6 +69,9 @@ OutputDir=Output
 OutputBaseFilename=MP4Rotate-{#AppVersion}-setup
 Compression=lzma2
 SolidCompression=yes
+; Only offer to close programs holding our .exe. The menu DLL is held by Explorer's COM Surrogate
+; (dllhost.exe), which hangs when Setup asks it to close; PrepareToInstall releases it instead.
+CloseApplicationsFilter=*.exe
 #ifndef NOSIGN
 SignTool=AzureSign
 SignedUninstaller=yes
@@ -148,12 +151,18 @@ begin
     ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
+// Upgrading: unregister the old menu package before Setup checks for files in use. Removing the
+// package ends the COM Surrogate (dllhost.exe) that keeps mp4rotate_shell.dll loaded for a few
+// minutes after any right-click, so the DLL can be replaced without closing anything.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if IsWin11 and FileExists(ExpandConstant('{app}\{#AppExe}')) then
+    RunAsOriginalUser('--unregister');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  // Upgrading: unregister first so Explorer releases the old shell DLL before it's replaced.
-  if (CurStep = ssInstall) and IsWin11 and FileExists(ExpandConstant('{app}\{#AppExe}')) then
-    RunAsOriginalUser('--unregister');
-
   if (CurStep = ssPostInstall) and IsWin11 then
     if not RunAsOriginalUser('--register') then
       SuppressibleMsgBox('The Explorer context menu could not be registered. ' +
